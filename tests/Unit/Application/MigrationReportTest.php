@@ -40,13 +40,14 @@ final class MigrationReportTest extends TestCase {
 					new MigrationLine( Family::Products, '4', 'D', 'other', 'lasso_delete', Action::Retire ),
 					new MigrationLine( Family::Products, '5', 'E', 'other', 'trash', Action::Trash ),
 					new MigrationLine( Family::Products, '6', 'F', 'other', 'publish', Action::Unchanged ),
+					new MigrationLine( Family::Products, '7', 'G', 'other', 'publish', Action::Update ),
 				);
 			}
 		};
 
 		$report = ( new MigrationService( array( $step ) ) )->plan( array( Family::Settings, Family::Products ) );
 
-		self::assertSame( 'products: 6 records: 2 to create, 1 skipped, 1 to retire, 1 to trash, 1 already migrated, 0 errors (4 published).', MigrateCommand::summary( $report, Family::Products ) );
+		self::assertSame( 'products: 7 records: 2 to create, 1 to take over, 1 skipped, 1 to retire, 1 to trash, 1 already migrated, 0 errors (5 published).', MigrateCommand::summary( $report, Family::Products ) );
 		self::assertSame( 'settings: not built yet.', MigrateCommand::summary( $report, Family::Settings ) );
 		self::assertFalse( $report->has_errors() );
 	}

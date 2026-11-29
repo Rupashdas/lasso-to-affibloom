@@ -11,7 +11,7 @@ The fix of the staging migration of 2026-11-30 (issue A). Needs Affibloom 1.0.5 
 ### Fixed
 
 - A published Lasso record whose link a product already has, one no record has (Auto-Detect makes such products from the posts' links between Affibloom's activation and the migration), takes that product over with its own values and dates instead of making a second one. On staging the second products had lost their Lasso addresses (`-2`, `-3`), two Mizuno records' addresses were swapped, and the posts' links were tied to the extra products.
-- The Products card counts these, and the products `--update` changes, as **To update**.
+- The Products card counts these, and the products `--update` changes, as **To update**; `wp affibloom-lasso migrate` names them "to take over" / "taken over".
 
 ## [1.0.0] - 2026-11-26
 

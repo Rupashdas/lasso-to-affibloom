@@ -191,9 +191,11 @@ final class MigrateCommand {
 		}
 		if ( ! $report->dry_run ) {
 			return sprintf(
-				'products: %d records: %d created, %d skipped, %d retired, %d in the trash, %d unchanged (%d adopted), %d errors (%d published).',
+				'products: %d records: %d created, %d taken over, %d skipped, %d retired, %d in the trash, %d unchanged (%d adopted), %d errors (%d published).',
 				count( $lines ),
 				$report->count( $family, Action::Create ),
+				// Without --update, an update is a product Auto-Detect made from the record's link, taken over (issue A).
+				$report->count( $family, Action::Update ),
 				$report->count( $family, Action::Skip ),
 				$report->count( $family, Action::Retire ),
 				$report->count( $family, Action::Trash ),
@@ -205,9 +207,10 @@ final class MigrateCommand {
 		}
 
 		return sprintf(
-			'products: %d records: %d to create, %d skipped, %d to retire, %d to trash, %d already migrated, %d errors (%d published).',
+			'products: %d records: %d to create, %d to take over, %d skipped, %d to retire, %d to trash, %d already migrated, %d errors (%d published).',
 			count( $lines ),
 			$report->count( $family, Action::Create ),
+			$report->count( $family, Action::Update ),
 			$report->count( $family, Action::Skip ),
 			$report->count( $family, Action::Retire ),
 			$report->count( $family, Action::Trash ),
