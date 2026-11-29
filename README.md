@@ -4,7 +4,7 @@ A WordPress plugin that moves one site from Lasso to Affibloom: Lasso's links, s
 every `[lasso]` shortcode, Lasso block and Lasso stamp in the content. Each step has a dry run, a report and a way back.
 When the move is finished, the plugin is deleted and the site runs on Affibloom alone.
 
-- Needs Affibloom 1.0.0-rc.1 or later, active (`Requires Plugins: affibloom`), PHP 8.3 and WordPress 7.1.4.
+- Needs Affibloom 1.0.5 or later, active (`Requires Plugins: affibloom`), PHP 8.3 and WordPress 7.1.4.
 - Reads Lasso's data and never changes it. It reaches Affibloom only through Affibloom's extension API (the action
   `affibloom_ready`; Affibloom's `docs/extension-api.md`), never Affibloom's classes or tables.
 - Its page is Affibloom → **Migrate from Lasso**, for users who may change Affibloom's settings.

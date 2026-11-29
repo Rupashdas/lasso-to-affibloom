@@ -93,7 +93,7 @@ final class Plugin {
 	/**
 	 * The oldest Affibloom with the extension API the migrator calls.
 	 */
-	public const REQUIRES = '1.0.0-rc.1';
+	public const REQUIRES = '1.0.5';
 
 	/**
 	 * Whether Affibloom handed over a new enough API.
