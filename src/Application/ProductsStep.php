@@ -25,7 +25,9 @@ use InvalidArgumentException;
  * that already has a product is unchanged (a product of the one-time import is adopted: it gets its mark); one with
  * no link is skipped with the ASIN in its slug; a published one becomes a new product with the record's dates; a
  * trashed one a product in the trash; a retired one a retired product pointing at its target's, made after the
- * targets. A value Affibloom refuses is an error line and the rest go on; two products with one Lasso ID stop the
+ * targets. A published record whose link a product no record has already holds takes that product over with its
+ * values and dates instead of a second one: Auto-Detect makes products from the posts' links between Affibloom's
+ * activation and the migration (staging 2026-11-30, issue A). A value Affibloom refuses is an error line and the rest go on; two products with one Lasso ID stop the
  * family. The dry run and the run share each record's decision, so the run does what the dry run said.
  *
  * With --update (D8; Task 26B) a record changed in Lasso since its migration updates its product, unless the product
@@ -36,6 +38,9 @@ final class ProductsStep implements RunStep {
 
 	/** R6: how far a retired record's pointer is followed. */
 	private const MAX_HOPS = 50;
+
+	/** The note of a record that takes over the product Affibloom made from its link (staging 2026-11-30, issue A). */
+	private const TAKEN_OVER = "made by Affibloom from the same link before the migration: taken over with Lasso's values";
 
 	/** The fields Affibloom keeps fresh from Amazon itself, which a forced restore leaves (Task 29A). */
 	private const KEPT_FRESH = array( 'price', 'show_price' );
@@ -118,12 +123,19 @@ final class ProductsStep implements RunStep {
 	 *
 	 * @param bool $update With --update.
 	 * @param bool $force  With --force.
-	 * @return list<array{record: LassoRecord, line: MigrationLine, fields: array<string, mixed>|null, product: int, target: int}>
+	 * @return list<array{record: LassoRecord, line: MigrationLine, fields: array<string, mixed>|null, product: int, target: int, write?: array<string, mixed>, take_over?: bool}>
 	 */
 	private function decisions( bool $update, bool $force ): array {
 		$records = array();
 		foreach ( $this->source->records( $this->source->ids() ) as $record ) {
 			$records[ $record->id ] = $record;
+		}
+		// The products records have: none of them is another record's to take over.
+		$claimed = array();
+		foreach ( $this->migrated->all() as $products ) {
+			foreach ( $products as $product ) {
+				$claimed[ $product ] = true;
+			}
 		}
 
 		$decisions = array();
@@ -133,7 +145,7 @@ final class ProductsStep implements RunStep {
 				$decisions[] = $this->decision( $record, Action::Error, null, sprintf( 'Lasso #%d has products %s: keep one, then run again.', $record->id, '#' . implode( ' and #', $products ) ) );
 				break;
 			}
-			$decisions[] = $this->decide( $record, $products[0] ?? 0, $records, $update, $force );
+			$decisions[] = $this->decide( $record, $products[0] ?? 0, $records, $update, $force, $claimed );
 		}
 
 		return $decisions;
@@ -147,9 +159,10 @@ final class ProductsStep implements RunStep {
 	 * @param array<int, LassoRecord> $records Every record by ID, for a retired one's target.
 	 * @param bool                    $update  With --update.
 	 * @param bool                    $force   With --force.
-	 * @return array{record: LassoRecord, line: MigrationLine, fields: array<string, mixed>|null, product: int, target: int, write?: array<string, mixed>}
+	 * @param array<int, true>        $claimed The products a record has or takes over, by ID; a take-over adds its own.
+	 * @return array{record: LassoRecord, line: MigrationLine, fields: array<string, mixed>|null, product: int, target: int, write?: array<string, mixed>, take_over?: bool}
 	 */
-	private function decide( LassoRecord $record, int $product, array $records, bool $update, bool $force ): array {
+	private function decide( LassoRecord $record, int $product, array $records, bool $update, bool $force, array &$claimed ): array {
 		$fields = $this->mapper->fields( $record );
 		if ( $product > 0 ) {
 			return $update && null !== $fields ? $this->refresh( $record, $product, $fields, $force ) : $this->decision( $record, Action::Unchanged, $fields, '', '#' . $product, $product );
@@ -172,6 +185,17 @@ final class ProductsStep implements RunStep {
 			return 0 === $target
 				? $this->decision( $record, Action::Retire, $fields, 'its target is missing: retired with no pointer' )
 				: $this->decision( $record, Action::Retire, $fields, "points at Lasso #$target's product", 'Lasso #' . $target, 0, $target );
+		}
+
+		if ( 'publish' === $record->status ) {
+			$made = $this->writer->with_link( (string) $fields['url'] );
+			if ( $made > 0 && ! isset( $claimed[ $made ] ) ) {
+				$claimed[ $made ]      = true;
+				$decision              = $this->decision( $record, Action::Update, $fields, self::TAKEN_OVER, '#' . $made, $made );
+				$decision['take_over'] = true;
+
+				return $decision;
+			}
 		}
 
 		return match ( $record->status ) {
@@ -225,7 +249,7 @@ final class ProductsStep implements RunStep {
 	/**
 	 * Carries out a decision and says what was done.
 	 *
-	 * @param array{record: LassoRecord, line: MigrationLine, fields: array<string, mixed>|null, product: int, target: int, write?: array<string, mixed>} $decision The decision.
+	 * @param array{record: LassoRecord, line: MigrationLine, fields: array<string, mixed>|null, product: int, target: int, write?: array<string, mixed>, take_over?: bool} $decision The decision.
 	 */
 	private function apply( array $decision ): MigrationLine {
 		$record = $decision['record'];
@@ -242,6 +266,10 @@ final class ProductsStep implements RunStep {
 		if ( Action::Update === $line->action && null !== $fields ) {
 			try {
 				$this->writer->update( $decision['product'], $decision['write'] ?? $fields );
+				// A product taken over gets its record's dates, as one the migration makes.
+				if ( $decision['take_over'] ?? false ) {
+					$this->writer->date( $decision['product'], $record->date, $record->modified );
+				}
 				// A restored product carries Lasso's values now, so it is no longer the import's; otherwise the flag stays.
 				$this->mark( $decision['product'], $record->id, $fields, ! isset( $decision['write'] ) && ( $this->migrated->mark( $decision['product'] )->adopted ?? false ) );
 			} catch ( InvalidArgumentException $refused ) {

@@ -299,6 +299,56 @@ final class ProductsStepTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Staging 2026-11-30, issue A: Auto-Detect made products from the links in posts between Affibloom's activation and
+	 * the migration. A published record takes such a product (the same link, no record's) with its own values and
+	 * dates, instead of a second product; one product goes to one record; a product a record has, and a trashed
+	 * record, are left to the usual rules.
+	 */
+	public function test_a_product_affibloom_made_from_the_same_link_is_taken_over_not_duplicated(): void {
+		$detected = static fn ( string $url ): array => array(
+			'status'  => 'publish',
+			'fields'  => array(
+				'name' => 'A page title',
+				'url'  => $url,
+			),
+			'to'      => 0,
+			'created' => '2026-11-30 05:00:00',
+		);
+		$this->affibloom->products[40] = $detected( 'https://a.example/' );
+		$this->affibloom->products[41] = $detected( 'https://b.example/' );
+		$this->map->map[9]             = array( 41 ); // Record 9's product already: not another record's to take.
+		$records                       = array(
+			self::record( 1, 'publish', array( 'lasso_final_url' => 'https://a.example/' ) ),
+			self::record( 2, 'publish', array( 'lasso_final_url' => 'https://a.example/' ) ),
+			self::record( 3, 'publish', array( 'lasso_final_url' => 'https://b.example/' ) ),
+			self::record( 4, 'trash', array( 'lasso_final_url' => 'https://a.example/' ) ),
+		);
+
+		$plan = $this->step( $records )->plan();
+		self::assertSame(
+			array(
+				'1' => 'update',
+				'2' => 'create',
+				'3' => 'create',
+				'4' => 'trash',
+			),
+			self::actions( $plan )
+		);
+		self::assertSame( '#40', $plan[0]->target );
+		self::assertSame( "made by Affibloom from the same link before the migration: taken over with Lasso's values", $plan[0]->note );
+
+		$lines = $this->step( $records )->run();
+
+		self::assertSame( self::actions( $plan ), self::actions( $lines ) );
+		self::assertSame( array( 40 ), $this->map->for_record( 1 ) );
+		self::assertSame( 'Record 1', $this->affibloom->products[40]['fields']['name'] );
+		self::assertSame( '2024-01-02 10:00:00', $this->affibloom->products[40]['created'], "The record's dates." );
+		self::assertFalse( $this->map->mark( 40 )->adopted, "It holds Lasso's values: not the one-time import's." );
+		self::assertCount( 5, $this->affibloom->products, 'Records 2, 3 and 4 made one product each.' );
+		self::assertSame( 'unchanged', self::actions( $this->step( $records )->run() )['1'], 'A second run changes nothing.' );
+	}
+
 	public function test_two_products_with_one_lasso_id_stop_the_family_naming_both(): void {
 		$this->map->map[2] = array( 40, 41 );
 		$lines             = $this->step( array( self::record( 1 ), self::record( 2 ), self::record( 3 ) ) )->run();

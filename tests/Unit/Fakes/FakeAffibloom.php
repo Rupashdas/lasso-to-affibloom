@@ -66,4 +66,16 @@ final class FakeAffibloom implements ProductRules, ProductWriter {
 	public function trash( int $product ): void {
 		$this->products[ $product ]['status'] = 'trash';
 	}
+
+	public function with_link( string $url ): int {
+		// The first published product by ID, as Affibloom's lookup.
+		ksort( $this->products );
+		foreach ( $this->products as $id => $product ) {
+			if ( 'publish' === $product['status'] && ( $product['fields']['url'] ?? '' ) === $url ) {
+				return $id;
+			}
+		}
+
+		return 0;
+	}
 }

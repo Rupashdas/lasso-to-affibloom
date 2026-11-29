@@ -67,4 +67,11 @@ interface ProductWriter {
 	 * @param int $product The product.
 	 */
 	public function trash( int $product ): void;
+
+	/**
+	 * The published product whose Primary URL is this link (case and a trailing slash aside); 0 when none.
+	 *
+	 * @param string $url The link.
+	 */
+	public function with_link( string $url ): int;
 }

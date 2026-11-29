@@ -96,4 +96,13 @@ final class ApiProducts implements ProductRules, ProductWriter {
 	public function trash( int $product ): void {
 		$this->api->trash_product( $product );
 	}
+
+	/**
+	 * The published product whose Primary URL is this link (case and a trailing slash aside); 0 when none.
+	 *
+	 * @param string $url The link.
+	 */
+	public function with_link( string $url ): int {
+		return $this->api->product_with_link( $url );
+	}
 }

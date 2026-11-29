@@ -192,6 +192,8 @@ final class MigrationScreen {
 			$stats = array(
 				array( __( 'Records', 'affibloom-lasso-migrator' ), count( $lines ), true ),
 				array( __( 'To create', 'affibloom-lasso-migrator' ), $report->count( $family, Action::Create ), false ),
+				// A product Affibloom made from the record's link, taken over (issue A), or a Lasso change with --update.
+				array( __( 'To update', 'affibloom-lasso-migrator' ), $report->count( $family, Action::Update ), false ),
 				array( __( 'Already migrated', 'affibloom-lasso-migrator' ), $report->count( $family, Action::Unchanged ), false ),
 				array( __( 'Skipped', 'affibloom-lasso-migrator' ), $report->count( $family, Action::Skip ), false ),
 				array( __( 'To retire', 'affibloom-lasso-migrator' ), $report->count( $family, Action::Retire ), false ),
