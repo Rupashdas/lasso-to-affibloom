@@ -84,16 +84,16 @@ final class PluginTest extends TestCase {
 
 	public function test_an_older_affibloom_gets_a_notice_and_nothing_else(): void {
 		$plugin = new Plugin();
-		$plugin->start( $this->api( '1.0.5' ) );
+		$plugin->start( $this->api( '1.0.6' ) );
 
 		self::assertSame( array(), $this->menu() );
 		self::assertFalse( has_filter( 'affibloom_setup_wanted', array( $plugin, 'setup_wanted' ) ) );
-		$this->expectOutputRegex( '/Affibloom Lasso Migrator needs Affibloom 1\.0\.6 or later\./' );
+		$this->expectOutputRegex( '/Affibloom Lasso Migrator needs Affibloom 1\.0\.7 or later\./' );
 		$plugin->too_old_notice();
 	}
 
 	public function test_without_affibloom_the_notice_shows_too(): void {
-		$this->expectOutputRegex( '/needs Affibloom 1\.0\.6 or later/' );
+		$this->expectOutputRegex( '/needs Affibloom 1\.0\.7 or later/' );
 		( new Plugin() )->too_old_notice();
 	}
 

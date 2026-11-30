@@ -4,6 +4,14 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-11-30
+
+### Changed
+
+- Needs Affibloom 1.0.7, which tags the products made from an ASIN (the 9 records with no link) with the site's
+  tracking ID; with 1.0.6 they answered at an untagged Amazon link. 1.0.7 also keeps the setup wizard shut after this
+  plugin is deactivated.
+
 ## [1.0.4] - 2026-11-30
 
 ### Fixed
