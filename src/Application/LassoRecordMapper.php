@@ -32,7 +32,8 @@ final class LassoRecordMapper {
 	 * The product's fields, or null when the record has no link at all (D6). A record with no link whose slug holds an
 	 * ASIN (Lasso's `amzn-<asin>` records made from Amazon that never got their link) takes its title and that ASIN,
 	 * which Affibloom stores as the default store's product page: Lasso lists them, so they are products too (staging
-	 * audit 2026-11-30, reversing F10 N4's "skip and list" at the user's word).
+	 * audit 2026-11-30, reversing F10 N4's "skip and list" at the user's word). Its other fields are read as for any
+	 * record, so its empty switches come in off, as Lasso reads them, not with Affibloom's defaults.
 	 *
 	 * @param LassoRecord $record The record.
 	 * @return array<string, mixed>|null
@@ -40,12 +41,10 @@ final class LassoRecordMapper {
 	public function fields( LassoRecord $record ): ?array {
 		$url = $this->link( $record );
 		if ( '' === $url ) {
-			$asin = $this->asin_from_slug( $record );
-
-			return '' === $asin ? null : array(
-				'name' => $this->name( $record, $asin ),
-				'url'  => $asin,
-			);
+			$url = $this->asin_from_slug( $record );
+			if ( '' === $url ) {
+				return null;
+			}
 		}
 
 		$on     = static fn( string $key ): bool => 1 === (int) $record->meta( $key );

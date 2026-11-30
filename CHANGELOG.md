@@ -4,6 +4,14 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-11-30
+
+### Fixed
+
+- The 9 products made from the ASIN in their record's slug come in with their switches as Lasso reads them, off (new
+  window, nofollow, sponsored, disclosure, Prime logo), instead of Affibloom's defaults for a new product; Show Price
+  stays the setting's. "Update from Lasso" corrects products migrated with 1.0.2 (staging, second run of 2026-11-30).
+
 ## [1.0.2] - 2026-11-30
 
 The fixes of the migration audit of 2026-11-30 (live and staging compared record by record). Needs Affibloom 1.0.6 or later.

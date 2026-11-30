@@ -47,19 +47,28 @@ final class LassoRecordMapperTest extends TestCase {
 	/**
 	 * Staging audit 2026-11-30: Lasso lists its 9 records made from an ASIN that never got their link (amzn-<asin>,
 	 * nothing else), so each becomes a product with its title and that ASIN as its link: Affibloom takes a bare ASIN
-	 * as the default store's product page.
+	 * as the default store's product page. Its switches are what Lasso reads from its empty meta, off (`1 === intval()`),
+	 * not Affibloom's defaults for a new product (staging 2026-11-30, second run: new tab, nofollow, disclosure and
+	 * Prime had come in on).
 	 */
 	public function test_a_record_with_no_link_but_an_asin_in_its_slug_takes_the_asin(): void {
 		$record = self::record( array(), array( 'slug' => 'amzn-b0f9hzl44v', 'title' => 'ASICS Gel-Rocket 12 Men&#039;s Volleyball Shoes' ) );
 
 		self::assertSame( 'B0F9HZL44V', $this->mapper->asin_from_slug( $record ) );
+		$fields = $this->mapper->fields( $record );
+		self::assertSame( "ASICS Gel-Rocket 12 Men's Volleyball Shoes", $fields['name'] );
+		self::assertSame( 'B0F9HZL44V', $fields['url'] );
 		self::assertSame(
 			array(
-				'name' => "ASICS Gel-Rocket 12 Men's Volleyball Shoes",
-				'url'  => 'B0F9HZL44V',
+				'new_tab'         => false,
+				'nofollow'        => false,
+				'sponsored'       => false,
+				'show_disclosure' => false,
+				'prime'           => false,
 			),
-			$this->mapper->fields( $record )
+			array_intersect_key( $fields, array_flip( array( 'new_tab', 'nofollow', 'sponsored', 'show_disclosure', 'prime' ) ) )
 		);
+		self::assertArrayNotHasKey( 'show_price', $fields, "Empty: the setting's, as Lasso reads it." );
 		self::assertSame( '', $this->mapper->asin_from_slug( self::record( array(), array( 'slug' => 'mizuno-wave' ) ) ) );
 	}
 
