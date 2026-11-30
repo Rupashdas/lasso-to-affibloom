@@ -4,6 +4,15 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-11-30
+
+### Fixed
+
+- When a migration run, Convert or Revert gets no usable answer (a server's error page after a time-out or a 503, or a
+  dropped connection), the card says what to do ("The conversion stopped. Press Convert again to continue where it
+  stopped.") instead of the browser's parse error (`Unexpected token '<', "<!DOCTYPE "... is not valid JSON`, staging
+  2026-11-30, third run).
+
 ## [1.0.6] - 2026-11-30
 
 ### Fixed
