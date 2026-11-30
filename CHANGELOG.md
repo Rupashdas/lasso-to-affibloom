@@ -4,6 +4,19 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-11-30
+
+The fixes of the migration audit of 2026-11-30 (live and staging compared record by record). Needs Affibloom 1.0.6 or later.
+
+### Added
+
+- A **clicks** family: each published Lasso link's clicks of the last 30 days, as Lasso's Dashboard shows them (`lasso_url_details.clicks`), go to its product as one row dated the run's day, so Affibloom's Clicks columns show them for the next 30 days. This reverses decision E1 ("start from zero") at the user's word. Lasso keeps no click history and no per-post clicks outside its cloud, so nothing more can be migrated.
+
+### Fixed
+
+- Lasso's records with no link whose slug holds an ASIN (`amzn-<asin>`, made from Amazon and never given their link) become products with their title and that ASIN, instead of being skipped: Lasso's Dashboard lists them, so the link counts now match (264 on the live site). This reverses F10 N4's "skip and list" at the user's word.
+- A product the migration updates gets its record's dates again, so the Dashboard keeps Lasso's order (it lists by date changed, as Lasso's does).
+
 ## [1.0.1] - 2026-11-30
 
 The fix of the staging migration of 2026-11-30 (issue A). Needs Affibloom 1.0.5 or later.
