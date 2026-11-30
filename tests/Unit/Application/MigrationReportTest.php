@@ -24,7 +24,7 @@ final class MigrationReportTest extends TestCase {
 		self::assertSame( Family::cases(), Family::parse( '' ) );
 
 		$this->expectException( InvalidArgumentException::class );
-		Family::parse( 'products,clicks' );
+		Family::parse( 'products,keywords' );
 	}
 
 	public function test_the_products_summary_sums_each_action_and_the_published_records(): void {

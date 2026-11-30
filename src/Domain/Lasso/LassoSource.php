@@ -100,4 +100,12 @@ interface LassoSource {
 	 * @return list<array{post: int, url: string, original: string}>
 	 */
 	public function original_links(): array;
+
+	/**
+	 * Each published record's clicks of the last 30 days, as Lasso's Dashboard shows them (`lasso_url_details.clicks`,
+	 * synced daily from Lasso's cloud; staging audit 2026-11-30), by record ID; a record without clicks is left out.
+	 *
+	 * @return array<int, int>
+	 */
+	public function clicks(): array;
 }

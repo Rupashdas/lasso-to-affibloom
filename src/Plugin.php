@@ -27,6 +27,7 @@ use AffibloomLassoMigrator\Application\LassoRecordMapper;
 use AffibloomLassoMigrator\Application\IssuesStep;
 use AffibloomLassoMigrator\Application\LeftBehind;
 use AffibloomLassoMigrator\Application\LocationsStep;
+use AffibloomLassoMigrator\Application\ClicksStep;
 use AffibloomLassoMigrator\Application\OpportunitiesStep;
 use AffibloomLassoMigrator\Application\MigrationRunner;
 use AffibloomLassoMigrator\Application\MigrationService;
@@ -49,6 +50,7 @@ use AffibloomLassoMigrator\Infrastructure\Affibloom\ApiIssues;
 use AffibloomLassoMigrator\Infrastructure\Affibloom\ApiLinkTies;
 use AffibloomLassoMigrator\Infrastructure\Affibloom\ApiOpportunities;
 use AffibloomLassoMigrator\Infrastructure\Affibloom\ApiOriginalLinks;
+use AffibloomLassoMigrator\Infrastructure\Affibloom\ApiClicks;
 use AffibloomLassoMigrator\Infrastructure\Affibloom\ApiProducts;
 use AffibloomLassoMigrator\Infrastructure\Affibloom\ApiRecords;
 use AffibloomLassoMigrator\Infrastructure\Affibloom\ApiSettings;
@@ -93,7 +95,7 @@ final class Plugin {
 	/**
 	 * The oldest Affibloom with the extension API the migrator calls.
 	 */
-	public const REQUIRES = '1.0.5';
+	public const REQUIRES = '1.0.6';
 
 	/**
 	 * Whether Affibloom handed over a new enough API.
@@ -261,6 +263,7 @@ final class Plugin {
 			new TablesStep( $source, $map, $products, new ApiTables( $api ), $log ),
 			new OpportunitiesStep( $source, $map, $products, new ApiOpportunities( $api ), $log ),
 			new LocationsStep( $source, new ApiOriginalLinks( $api ) ),
+			new ClicksStep( $source, $map, new ApiClicks( $api ) ),
 			new ProductsStep( $source, new LassoRecordMapper( site_url() ), $map, $products, $products ),
 		);
 		return new MigrationService( $steps, $data, $log );

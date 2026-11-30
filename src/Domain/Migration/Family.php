@@ -33,6 +33,7 @@ enum Family: string {
 	case Views         = 'views';
 	case Opportunities = 'opportunities';
 	case Locations     = 'locations';
+	case Clicks        = 'clicks';
 
 	/**
 	 * The families named in `--only` (comma-separated), in the fixed order; every family when the list is empty.

@@ -60,6 +60,9 @@ final class LeftBehindTest extends TestCase {
 			public function original_links(): array {
 				return array();
 			}
+			public function clicks(): array {
+				return array();
+			}
 			public function tables(): array {
 				return array();
 			}

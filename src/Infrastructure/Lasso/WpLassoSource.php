@@ -341,6 +341,28 @@ final class WpLassoSource implements LassoSource {
 	}
 
 	/**
+	 * Each published record's clicks of the last 30 days, as Lasso's Dashboard shows them (`lasso_url_details.clicks`,
+	 * synced daily from Lasso's cloud; staging audit 2026-11-30), by record ID; a record without clicks is left out.
+	 *
+	 * @return array<int, int>
+	 */
+	public function clicks(): array {
+		global $wpdb;
+
+		if ( ! $this->has_table( 'lasso_url_details' ) ) {
+			return array();
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-time read of Lasso's table.
+		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT d.lasso_id, d.clicks FROM {$wpdb->prefix}lasso_url_details AS d JOIN {$wpdb->posts} AS p ON p.ID = d.lasso_id AND p.post_type = %s AND p.post_status = 'publish' WHERE d.clicks > 0 ORDER BY d.lasso_id", self::POST_TYPE ) );
+		$clicks = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$clicks[ (int) $row->lasso_id ] = (int) $row->clicks;
+		}
+
+		return $clicks;
+	}
+
+	/**
 	 * The links Lasso's scan rewrote (Task 26Q): `lasso_link_locations` rows whose `original_link_slug` differs from
 	 * `link_slug` but for a trailing slash, with the post they are in (`detection_id`; `post_id` is the Lasso record, F21
 	 * R1), once per post, link and original, in the post's order.
