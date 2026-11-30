@@ -43,6 +43,7 @@ final class WpLassoSource implements LassoSource {
 		'enable_nofollow',
 		'enable_sponsored',
 		'show_disclosure',
+		'link_cloaking',
 		'buy_btn_text',
 		'second_btn_url',
 		'second_btn_text',

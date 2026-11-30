@@ -6,6 +6,7 @@ use AffibloomLassoMigrator\Application\ProductsStep;
 use AffibloomLassoMigrator\Domain\Lasso\LassoRecord;
 use AffibloomLassoMigrator\Domain\Migration\Action;
 use AffibloomLassoMigrator\Domain\Migration\MigrationLine;
+use AffibloomLassoMigrator\Domain\Migration\MigrationMark;
 use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeAffibloom;
 use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeIdMap;
 use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeLassoSource;
@@ -183,7 +184,8 @@ final class ProductsStepTest extends TestCase {
 			)
 		);
 		$fields   = ( new LassoRecordMapper( 'https://site.example' ) )->fields( $lasso );
-		$imported = array_merge( $fields, array( 'new_tab' => false, 'price' => '$19.99' ) );
+		// Affibloom reads the cloaking switch back as `cloak`: the same as Lasso's, so it is no difference.
+		$imported = array_merge( array_diff_key( $fields, array( 'link_cloaking' => true ) ), array( 'cloak' => false, 'new_tab' => false, 'price' => '$19.99' ) );
 		$this->affibloom->products[40] = array(
 			'status'  => 'publish',
 			'fields'  => $imported,
@@ -198,7 +200,7 @@ final class ProductsStepTest extends TestCase {
 
 		$forced = $this->step( array( $lasso ) )->run( true, true );
 		self::assertSame( Action::Update, $forced[0]->action );
-		self::assertStringStartsWith( 'adopted from the one-time import', $forced[0]->note );
+		self::assertSame( "adopted from the one-time import: Lasso's values taken (--force): new_tab", $forced[0]->note );
 		self::assertSame( $fields['new_tab'], $this->affibloom->products[40]['fields']['new_tab'] );
 		self::assertSame( '$19.99', $this->affibloom->products[40]['fields']['price'], "Affibloom's Amazon price is kept." );
 		self::assertFalse( $this->map->mark( 40 )->adopted, 'Restored: it carries the values Lasso gives now.' );
@@ -276,6 +278,67 @@ final class ProductsStepTest extends TestCase {
 		$forced = $this->step( array( self::badged( 1, 'Top pick' ) ) )->run( true, true );
 		self::assertSame( Action::Update, $forced[0]->action );
 		self::assertSame( 'Top pick', $this->affibloom->products[ $product ]['fields']['badge'] );
+	}
+
+	/** The record's badge and cloaking switch, as Lasso changes them. */
+	private static function cloaked( int $id, string $badge, string $cloaking ): LassoRecord {
+		return self::record(
+			$id,
+			'publish',
+			array(
+				'lasso_final_url' => 'https://c.example/',
+				'badge_text'      => $badge,
+				'link_cloaking'   => $cloaking,
+			)
+		);
+	}
+
+	/**
+	 * Staging 2026-11-30 (D6): the product comes with Lasso's cloaking switch, so the slugs family's copy of it is no
+	 * Affibloom edit, and a later Lasso change still updates the product.
+	 */
+	public function test_the_product_comes_with_lasso_s_cloaking_switch(): void {
+		$this->step( array( self::cloaked( 1, 'Best', '' ), self::cloaked( 2, 'Best', '1' ) ) )->run();
+		$off = $this->map->for_record( 1 )[0];
+		$on  = $this->map->for_record( 2 )[0];
+
+		self::assertFalse( $this->affibloom->products[ $off ]['fields']['cloak'], "Empty is off, as Lasso reads it, not Affibloom's default." );
+		self::assertTrue( $this->affibloom->products[ $on ]['fields']['cloak'] );
+		$lines = $this->step( array( self::cloaked( 1, 'Top pick', '' ), self::cloaked( 2, 'Top pick', '1' ) ) )->plan( true );
+		self::assertSame( array( 'changed in Lasso', 'changed in Lasso' ), array( $lines[0]->note, $lines[1]->note ) );
+	}
+
+	/**
+	 * A mark made before the product came with the cloaking switch (1.0.5 and earlier) hashed the fields without it, and
+	 * the slugs family then turned the switch off: that mark still tells a Lasso change from an Affibloom edit, and the
+	 * update marks the product again the new way, keeping the record's dates (D6).
+	 */
+	public function test_a_mark_made_without_the_cloaking_switch_still_tells_the_sides_apart(): void {
+		$mapper = new LassoRecordMapper( 'https://site.example' );
+		foreach ( array( 1, 2 ) as $id ) {
+			$old     = array_diff_key( (array) $mapper->fields( self::cloaked( $id, 'Best', '0' ) ), array( 'link_cloaking' => true ) );
+			$product = $this->affibloom->import( $old, '2024-01-01 10:00:00', '2025-01-01 10:00:00' );
+			$this->map->link( $product, $id, new MigrationMark( MigrationMark::hash( $old ), MigrationMark::hash( (array) $this->affibloom->fields( $product ) ) ) );
+			// Affibloom's default at import; the slugs family then copies Lasso's switch.
+			self::assertTrue( $this->affibloom->products[ $product ]['fields']['cloak'] );
+			$this->affibloom->products[ $product ]['fields']['cloak'] = false;
+		}
+		$edited = $this->map->for_record( 2 )[0];
+		$this->affibloom->products[ $edited ]['fields']['badge'] = 'Edited';
+
+		self::assertSame( array( 'unchanged', 'unchanged' ), array_values( self::actions( $this->step( array( self::cloaked( 1, 'Best', '0' ), self::cloaked( 2, 'Best', '0' ) ) )->plan( true ) ) ) );
+
+		$product = $this->map->for_record( 1 )[0];
+		$this->affibloom->products[ $product ]['modified'] = '2026-11-30 07:49:55';
+		$lines = $this->step( array( self::cloaked( 1, 'Top pick', '0' ), self::cloaked( 2, 'Top pick', '0' ) ) )->run( true );
+		self::assertSame( 'changed in Lasso', $lines[0]->note );
+		self::assertSame( 'Top pick', $this->affibloom->products[ $product ]['fields']['badge'] );
+		self::assertFalse( $this->affibloom->products[ $product ]['fields']['cloak'] );
+		self::assertSame( '2025-01-01 10:00:00', $this->affibloom->products[ $product ]['modified'], "The record's dates are kept." );
+		self::assertStringStartsWith( 'changed on both sides', $lines[1]->note, 'A real Affibloom edit is still one.' );
+		self::assertSame( 'Edited', $this->affibloom->products[ $edited ]['fields']['badge'] );
+
+		self::assertSame( Action::Unchanged, $this->step( array( self::cloaked( 1, 'Top pick', '0' ) ) )->plan( true )[0]->action, 'Marked again the new way.' );
 	}
 
 	public function test_update_leaves_a_product_no_longer_published_and_reports_a_record_deleted_in_lasso(): void {

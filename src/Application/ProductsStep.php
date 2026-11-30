@@ -232,7 +232,8 @@ final class ProductsStep implements RunStep {
 		// Amazon price Affibloom keeps fresh aside (Task 29A, deviation 161). Done once: its mark then says it is not adopted.
 		if ( $force && null !== $mark && $mark->adopted ) {
 			$current = $this->writer->fields( $product );
-			$lasso   = null === $current ? array() : MigrationMark::differing( $fields, $current, self::KEPT_FRESH );
+			// Affibloom takes the cloaking switch as `link_cloaking` and reads it back as `cloak`.
+			$lasso = null === $current ? array() : MigrationMark::differing( $fields, $current + array( 'link_cloaking' => $current['cloak'] ?? null ), self::KEPT_FRESH );
 			if ( array() !== $lasso ) {
 				$decision          = $this->decision( $record, Action::Update, $fields, "adopted from the one-time import: Lasso's values taken (--force): " . implode( ', ', array_keys( $lasso ) ), '#' . $product, $product );
 				$decision['write'] = $lasso;
@@ -240,7 +241,7 @@ final class ProductsStep implements RunStep {
 				return $decision;
 			}
 		}
-		if ( null === $mark || MigrationMark::hash( $fields ) === $mark->given ) {
+		if ( null === $mark || ! $mark->lasso_changed( $fields ) ) {
 			// Unmarked: the one-time import's product, adopted as it is by the run.
 			return $this->decision( $record, Action::Unchanged, $fields, '', '#' . $product, $product );
 		}
@@ -248,7 +249,7 @@ final class ProductsStep implements RunStep {
 		if ( null === $current ) {
 			return $this->decision( $record, Action::Unchanged, null, 'changed in Lasso, but its product is not published in Affibloom: left as it is', '#' . $product, $product );
 		}
-		if ( MigrationMark::hash( $current ) === $mark->stored ) {
+		if ( ! $mark->affibloom_changed( $current ) ) {
 			return $this->decision( $record, Action::Update, $fields, 'changed in Lasso', '#' . $product, $product );
 		}
 

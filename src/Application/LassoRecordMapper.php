@@ -57,6 +57,8 @@ final class LassoRecordMapper {
 			'nofollow'        => $on( 'enable_nofollow' ),
 			'sponsored'       => $on( 'enable_sponsored' ),
 			'show_disclosure' => $on( 'show_disclosure' ),
+			// Lasso's cloaking switch, so the slugs family's copy of it changes nothing (staging 2026-11-30, D6).
+			'link_cloaking'   => $on( 'link_cloaking' ),
 			'button_text'     => $record->meta( 'buy_btn_text' ),
 			'buttons'         => array(),
 			'theme'           => $record->meta( 'custom_theme' ),

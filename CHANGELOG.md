@@ -4,6 +4,19 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-11-30
+
+### Fixed
+
+- The products family brings Lasso's cloaking switch at import (`link_cloaking`, on only at 1, as Lasso reads it), so
+  the slugs family's copy of it changes nothing. Before, the 27 records whose cloaking is off or empty came in with
+  Affibloom's default (on), the slugs family turned it off, and a later "Update from Lasso" called a Lasso change to
+  them "changed on both sides" and skipped it without --force (staging 2026-11-30, finding D6).
+- Products migrated with 1.0.5 or earlier keep working without a new run: their mark is still read as made (the
+  fields without the cloaking switch), and the cloaking switch is no Affibloom edit when telling a Lasso change from
+  one, since the slugs family copies Lasso's on every --update. A product updated from Lasso gets the new mark and
+  keeps its record's dates.
+
 ## [1.0.5] - 2026-11-30
 
 ### Changed

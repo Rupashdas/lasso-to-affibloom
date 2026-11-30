@@ -36,7 +36,8 @@ final class FakeAffibloom implements ProductRules, ProductWriter {
 		$id                    = $this->next++;
 		$this->products[ $id ] = array(
 			'status'  => 'publish',
-			'fields'  => $fields,
+			// Affibloom's cloaking setting is on by default.
+			'fields'  => self::stored( $fields + array( 'link_cloaking' => true ) ),
 			'to'      => 0,
 			'created' => $created,
 		);
@@ -50,7 +51,22 @@ final class FakeAffibloom implements ProductRules, ProductWriter {
 	}
 
 	public function update( int $product, array $fields ): void {
-		$this->products[ $product ]['fields'] = array_merge( $this->products[ $product ]['fields'], $fields );
+		$this->products[ $product ]['fields'] = array_merge( $this->products[ $product ]['fields'], self::stored( $fields ) );
+	}
+
+	/**
+	 * The fields as Affibloom stores and reads them: the cloaking switch is taken as `link_cloaking` and read as `cloak`.
+	 *
+	 * @param array<string, mixed> $fields Fields as given.
+	 * @return array<string, mixed>
+	 */
+	private static function stored( array $fields ): array {
+		if ( array_key_exists( 'link_cloaking', $fields ) ) {
+			$fields['cloak'] = (bool) $fields['link_cloaking'];
+			unset( $fields['link_cloaking'] );
+		}
+
+		return $fields;
 	}
 
 	public function retire( int $product, int $to ): void {

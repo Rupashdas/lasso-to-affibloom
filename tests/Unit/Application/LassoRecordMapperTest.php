@@ -114,6 +114,20 @@ final class LassoRecordMapperTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Lasso's cloaking switch comes with the product, read as Lasso reads it (`1 === intval( link_cloaking )`), so the
+	 * slugs family's copy of it changes nothing (staging 2026-11-30, D6): empty or missing is off, not Affibloom's default.
+	 */
+	public function test_the_cloaking_switch_is_lasso_s_on_only_at_1(): void {
+		$cloak = fn ( array $meta ): bool => $this->mapper->fields( self::record( array( 'lasso_final_url' => 'https://c.example/' ) + $meta ) )['link_cloaking'];
+
+		self::assertTrue( $cloak( array( 'link_cloaking' => '1' ) ) );
+		self::assertFalse( $cloak( array( 'link_cloaking' => '0' ) ) );
+		self::assertFalse( $cloak( array( 'link_cloaking' => '' ) ) );
+		self::assertFalse( $cloak( array() ) );
+		self::assertFalse( $this->mapper->fields( self::record( array(), array( 'slug' => 'amzn-b0f9hzl44v' ) ) )['link_cloaking'], 'An ASIN-made product too.' );
+	}
+
 	public function test_an_amazon_record_takes_the_cached_link_price_prime_and_name_for_a_title_amazon(): void {
 		$fields = $this->mapper->fields(
 			self::record(

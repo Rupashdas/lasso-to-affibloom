@@ -28,6 +28,34 @@ final class MigrationMark {
 	public function __construct( public readonly string $given, public readonly string $stored, public readonly bool $adopted = false ) {}
 
 	/**
+	 * Whether Lasso changed the record since its migration: its fields no longer hash to `given`. A mark made before the
+	 * products family brought Lasso's cloaking switch (migrator 1.0.5 and earlier) hashed the fields without it, so the
+	 * fields without it match too; the switch is copied by the slugs family on every --update anyway (D6).
+	 *
+	 * @param array<string, mixed> $fields The record's fields now.
+	 */
+	public function lasso_changed( array $fields ): bool {
+		return self::hash( $fields ) !== $this->given && self::hash( array_diff_key( $fields, array( 'link_cloaking' => true ) ) ) !== $this->given;
+	}
+
+	/**
+	 * Whether Affibloom changed the product since its mark: its fields no longer hash to `stored`, the cloaking switch
+	 * (`cloak`) aside. The slugs family copies Lasso's switch after the import and on every --update, so a different
+	 * switch is not an Affibloom edit the products family keeps; a mark made by 1.0.5 and earlier stored Affibloom's
+	 * default switch, which the slugs family then changed (staging 2026-11-30, D6).
+	 *
+	 * @param array<string, mixed> $current The product's fields now.
+	 */
+	public function affibloom_changed( array $current ): bool {
+		$hashes = array( self::hash( $current ) );
+		if ( is_bool( $current['cloak'] ?? null ) ) {
+			$hashes[] = self::hash( array( 'cloak' => ! $current['cloak'] ) + $current );
+		}
+
+		return ! in_array( $this->stored, $hashes, true );
+	}
+
+	/**
 	 * Lasso's fields that differ from a product's, Affibloom's cleaning aside (whitespace, a true stored as "1"); the
 	 * fields Affibloom keeps fresh itself (`except`) are left out.
 	 *
