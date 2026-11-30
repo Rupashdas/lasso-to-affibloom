@@ -152,15 +152,17 @@ $left_rows    = array_sum( array_map( static fn ( $item ): int => $item->rows, $
 						'nonce'   => $view['nonce'],
 						'texts'   => array(
 							/* translators: 1: how many places are converted; 2: how many there are. */
-							'progress' => __( 'Converted %1$d of %2$d places', 'affibloom-lasso-migrator' ),
-							'done'     => __( 'Conversion finished. Reading the page again…', 'affibloom-lasso-migrator' ),
-							'errors'   => __( 'Some items did not save as written and were left as they were; run the commands with --dry-run to see them.', 'affibloom-lasso-migrator' ),
-							'failed'   => __( 'The conversion stopped. Press Convert again to continue where it stopped.', 'affibloom-lasso-migrator' ),
+							'progress'      => __( 'Converted %1$d of %2$d places', 'affibloom-lasso-migrator' ),
+							'done'          => __( 'Conversion finished. Reading the page again…', 'affibloom-lasso-migrator' ),
+							'errors'        => __( 'Some items did not save as written and were left as they were; run the commands with --dry-run to see them.', 'affibloom-lasso-migrator' ),
+							'failed'        => __( 'The conversion stopped. Press Convert again to continue where it stopped.', 'affibloom-lasso-migrator' ),
+							// The server gave no usable answer to a revert (a time-out, an error page).
+							'revert_failed' => __( 'The revert stopped. Press Revert again to continue.', 'affibloom-lasso-migrator' ),
 							/* translators: %s: a post's title, or "Widgets and Additional CSS". */
-							'reverted' => __( '%s is back as it was.', 'affibloom-lasso-migrator' ),
+							'reverted'      => __( '%s is back as it was.', 'affibloom-lasso-migrator' ),
 							/* translators: %s: a post's title. */
-							'kept'     => __( '%s was changed after its conversion, so it was kept; revert it with the command and --force.', 'affibloom-lasso-migrator' ),
-							'confirm'  => __( 'Put every converted place back as it was?', 'affibloom-lasso-migrator' ),
+							'kept'          => __( '%s was changed after its conversion, so it was kept; revert it with the command and --force.', 'affibloom-lasso-migrator' ),
+							'confirm'       => __( 'Put every converted place back as it was?', 'affibloom-lasso-migrator' ),
 						),
 					)
 				)

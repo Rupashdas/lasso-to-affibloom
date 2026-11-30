@@ -4,6 +4,30 @@
  * "A migration is already running."; a run cut off continues on the next press. At the end the page reloads with the
  * new report.
  */
+
+/**
+ * A route's answer, or an Error with words an editor can act on. A server's own error page (a time-out, a 503) is no
+ * JSON, and a dropped connection has no answer at all: both say what to do, `failed`, not the browser's parser's words
+ * (staging 2026-11-30: Convert showed `Unexpected token '<', "<!DOCTYPE "... is not valid JSON`).
+ *
+ * @param {Promise<Response>} request The request.
+ * @param {string}            failed  What to say when it gives no usable answer.
+ * @return {Promise<Object>} The answer's body.
+ */
+const answerOf = async ( request, failed ) => {
+	let response;
+	try {
+		response = await request;
+	} catch ( error ) {
+		throw new Error( failed );
+	}
+	const body = await response.json().catch( () => null );
+	if ( ! response.ok || null === body || 'object' !== typeof body ) {
+		throw new Error( ( body && body.message ) || failed );
+	}
+	return body;
+};
+
 ( function () {
 	const root = document.querySelector( '[data-affibloom-migrate-run]' );
 	if ( ! root ) {
@@ -26,19 +50,18 @@
 	};
 
 	const step = async ( update ) => {
-		const response = await fetch( config.url, {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: {
-				'Content-Type': 'application/json',
-				'X-WP-Nonce': config.nonce,
-			},
-			body: JSON.stringify( { update } ),
-		} );
-		const body = await response.json();
-		if ( ! response.ok ) {
-			throw new Error( body.message || config.texts.failed );
-		}
+		const body = await answerOf(
+			fetch( config.url, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: {
+					'Content-Type': 'application/json',
+					'X-WP-Nonce': config.nonce,
+				},
+				body: JSON.stringify( { update } ),
+			} ),
+			config.texts.failed
+		);
 		return body.data;
 	};
 
@@ -105,17 +128,16 @@
 		status.classList.toggle( 'affibloom-migrate__status--error', !! error );
 	};
 
-	const post = async ( url, body ) => {
-		const response = await fetch( url, {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce },
-			body: JSON.stringify( body ),
-		} );
-		const answer = await response.json();
-		if ( ! response.ok ) {
-			throw new Error( answer.message || config.texts.failed );
-		}
+	const post = async ( url, body, failed ) => {
+		const answer = await answerOf(
+			fetch( url, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce },
+				body: JSON.stringify( body ),
+			} ),
+			failed
+		);
 		return answer.data;
 	};
 
@@ -125,7 +147,7 @@
 			let done = false;
 			let errors = 0;
 			while ( ! done ) {
-				const result = await post( config.convert, { backup_confirmed: backup.checked } );
+				const result = await post( config.convert, { backup_confirmed: backup.checked }, config.texts.failed );
 				errors += result.errors;
 				say( config.texts.progress.replace( '%1$d', result.position ).replace( '%2$d', result.total ) );
 				done = result.done;
@@ -141,7 +163,7 @@
 	// One place back; the row goes when it is back, and stays (with a word why) when it was changed since.
 	const revert = async ( item ) => {
 		const title = item.getAttribute( 'data-affibloom-content-title' );
-		const result = await post( config.revert, { place: item.getAttribute( 'data-affibloom-content-place' ) } );
+		const result = await post( config.revert, { place: item.getAttribute( 'data-affibloom-content-place' ) }, config.texts.revert_failed );
 		if ( result.kept > 0 ) {
 			say( config.texts.kept.replace( '%s', title ), true );
 			return false;
