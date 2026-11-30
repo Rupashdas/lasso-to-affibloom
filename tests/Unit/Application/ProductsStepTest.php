@@ -77,6 +77,7 @@ final class ProductsStepTest extends TestCase {
 				self::retired( 3, 1 ),
 				self::record( 4, 'publish', array(), 'amzn-mizuno-b07xyz1234-shoe' ),
 				self::record( 5, 'draft' ),
+				self::record( 6, 'publish', array(), 'mizuno-shoe' ),
 			)
 		)->plan();
 
@@ -85,13 +86,15 @@ final class ProductsStepTest extends TestCase {
 				'1' => 'create',
 				'2' => 'trash',
 				'3' => 'retire',
-				'4' => 'skip',
+				'4' => 'create',
 				'5' => 'skip',
+				'6' => 'skip',
 			),
 			self::actions( $lines )
 		);
 		self::assertSame( 'Lasso #1', $lines[2]->target );
-		self::assertSame( 'no link; ASIN B07XYZ1234 in its slug', $lines[3]->note );
+		self::assertSame( 'no link: made from the ASIN B07XYZ1234 in its slug', $lines[3]->note );
+		self::assertSame( 'no link', $lines[5]->note );
 		self::assertSame( 'other', $lines[0]->type );
 		self::assertSame( array(), $this->affibloom->products, 'The dry run writes nothing.' );
 	}
@@ -241,11 +244,14 @@ final class ProductsStepTest extends TestCase {
 	public function test_update_takes_a_lasso_change_into_an_untouched_product(): void {
 		$this->step( array( self::badged( 1, 'Best' ) ) )->run();
 		$product = $this->map->for_record( 1 )[0];
+		// Saving the product stamps its date changed with now, as WordPress does.
+		$this->affibloom->products[ $product ]['modified'] = '2026-11-30 07:49:55';
 
 		$lines = $this->step( array( self::badged( 1, 'Top pick' ) ) )->run( true );
 
 		self::assertSame( Action::Update, $lines[0]->action );
 		self::assertSame( 'Top pick', $this->affibloom->products[ $product ]['fields']['badge'] );
+		self::assertSame( '2025-01-01 10:00:00', $this->affibloom->products[ $product ]['modified'], "The record's dates again (staging audit 2026-11-30)." );
 		self::assertSame( Action::Unchanged, $this->step( array( self::badged( 1, 'Top pick' ) ) )->run( true )[0]->action, 'Marked again: nothing more to do.' );
 	}
 

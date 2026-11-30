@@ -168,8 +168,7 @@ final class ProductsStep implements RunStep {
 			return $update && null !== $fields ? $this->refresh( $record, $product, $fields, $force ) : $this->decision( $record, Action::Unchanged, $fields, '', '#' . $product, $product );
 		}
 		if ( null === $fields ) {
-			$asin = preg_match( '/\b(b0[0-9a-z]{8})\b/i', str_replace( '-', ' ', $record->slug ), $found ) ? strtoupper( $found[1] ) : '';
-			return $this->decision( $record, Action::Skip, null, '' === $asin ? 'no link' : 'no link; ASIN ' . $asin . ' in its slug' );
+			return $this->decision( $record, Action::Skip, null, 'no link' );
 		}
 		$refusals = $this->rules->refusals( $fields );
 		if ( array() !== $refusals ) {
@@ -199,10 +198,22 @@ final class ProductsStep implements RunStep {
 		}
 
 		return match ( $record->status ) {
-			'publish' => $this->decision( $record, Action::Create, $fields, (string) $fields['url'] ),
+			'publish' => $this->decision( $record, Action::Create, $fields, $this->made_from_asin( $record, $fields ) ? 'no link: made from the ASIN ' . $fields['url'] . ' in its slug' : (string) $fields['url'] ),
 			'trash'   => $this->decision( $record, Action::Trash, $fields, 'a product in the trash' ),
 			default   => $this->decision( $record, Action::Skip, null, 'status ' . $record->status . ': Lasso shows only published records' ),
 		};
+	}
+
+	/**
+	 * Whether the record had no link and its product is made from the ASIN in its slug (staging audit 2026-11-30).
+	 *
+	 * @param LassoRecord          $record The record.
+	 * @param array<string, mixed> $fields Its fields.
+	 */
+	private function made_from_asin( LassoRecord $record, array $fields ): bool {
+		$asin = $this->mapper->asin_from_slug( $record );
+
+		return '' !== $asin && $asin === $fields['url'];
 	}
 
 	/**
@@ -266,10 +277,9 @@ final class ProductsStep implements RunStep {
 		if ( Action::Update === $line->action && null !== $fields ) {
 			try {
 				$this->writer->update( $decision['product'], $decision['write'] ?? $fields );
-				// A product taken over gets its record's dates, as one the migration makes.
-				if ( $decision['take_over'] ?? false ) {
-					$this->writer->date( $decision['product'], $record->date, $record->modified );
-				}
+				// A product the migration updates, or takes over, keeps its record's dates: saving it stamps "now", and the
+				// Dashboard lists by date changed as Lasso's does (staging audit 2026-11-30).
+				$this->writer->date( $decision['product'], $record->date, $record->modified );
 				// A restored product carries Lasso's values now, so it is no longer the import's; otherwise the flag stays.
 				$this->mark( $decision['product'], $record->id, $fields, ! isset( $decision['write'] ) && ( $this->migrated->mark( $decision['product'] )->adopted ?? false ) );
 			} catch ( InvalidArgumentException $refused ) {

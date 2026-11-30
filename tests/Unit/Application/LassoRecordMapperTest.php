@@ -41,6 +41,26 @@ final class LassoRecordMapperTest extends TestCase {
 
 	public function test_a_record_with_no_link_has_no_fields(): void {
 		self::assertNull( $this->mapper->fields( self::record() ) );
+		self::assertNull( $this->mapper->fields( self::record( array(), array( 'slug' => 'mizuno-wave' ) ) ) );
+	}
+
+	/**
+	 * Staging audit 2026-11-30: Lasso lists its 9 records made from an ASIN that never got their link (amzn-<asin>,
+	 * nothing else), so each becomes a product with its title and that ASIN as its link: Affibloom takes a bare ASIN
+	 * as the default store's product page.
+	 */
+	public function test_a_record_with_no_link_but_an_asin_in_its_slug_takes_the_asin(): void {
+		$record = self::record( array(), array( 'slug' => 'amzn-b0f9hzl44v', 'title' => 'ASICS Gel-Rocket 12 Men&#039;s Volleyball Shoes' ) );
+
+		self::assertSame( 'B0F9HZL44V', $this->mapper->asin_from_slug( $record ) );
+		self::assertSame(
+			array(
+				'name' => "ASICS Gel-Rocket 12 Men's Volleyball Shoes",
+				'url'  => 'B0F9HZL44V',
+			),
+			$this->mapper->fields( $record )
+		);
+		self::assertSame( '', $this->mapper->asin_from_slug( self::record( array(), array( 'slug' => 'mizuno-wave' ) ) ) );
 	}
 
 	public function test_the_link_is_url_details_then_the_custom_redirect_then_the_final_url(): void {
