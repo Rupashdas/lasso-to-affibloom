@@ -52,8 +52,9 @@ final class SlugsStepTest extends TestCase {
 				'cloak'     => true,
 			),
 		);
+		// The one-time import's products (adopted): their slugs answered before the migration.
 		foreach ( array( 10 => 100, 11 => 101, 12 => 102 ) as $lasso => $product ) {
-			$this->map->link( $product, $lasso, new MigrationMark( '', '' ) );
+			$this->map->link( $product, $lasso, new MigrationMark( '', '', true ) );
 		}
 	}
 
@@ -127,6 +128,31 @@ final class SlugsStepTest extends TestCase {
 		self::assertStringStartsWith( 'skip', $lines['13'] );
 
 		self::assertSame( 'unchanged', self::actions( $this->step()->run() )['10'] );
+	}
+
+	/**
+	 * Staging 2026-11-30, second run: a product this migration made got its slug from the products family moments
+	 * before, so that slug never answered anywhere; it is not kept as an old slug (238 products had an address Lasso
+	 * never had). An update run takes away one a 1.0.2 run kept, and Lasso's old slugs stay.
+	 */
+	public function test_a_product_the_migration_made_keeps_no_slug_of_its_own_and_an_update_removes_one_kept_before(): void {
+		$this->map->link( 100, 10, new MigrationMark( '', '' ) );
+		$this->map->link( 101, 11, new MigrationMark( '', '' ) );
+
+		$lines = self::actions( $this->step()->run() );
+		$this->log->ran( Family::Slugs, 5, 1 );
+
+		self::assertSame( 'update | slug adopted; cloaking off; 1 old slug added', $lines['10'] );
+		self::assertSame( array( 'gel-rocket' ), $this->addresses[100]['old_slugs'] );
+		self::assertSame( 'unchanged', $lines['11'] );
+
+		// What a 1.0.2 run left: the product's own slug among its old slugs.
+		$this->addresses[100]['old_slugs'] = array( 'asics-gel-rocket-12', 'gel-rocket' );
+
+		self::assertStringStartsWith( 'skip', self::actions( $this->step()->run() )['10'], 'A later run without --update keeps it.' );
+		self::assertSame( 'update | 1 old slug removed (not Lasso\'s)', self::actions( $this->step()->run( true ) )['10'] );
+		self::assertSame( array( 'gel-rocket' ), $this->addresses[100]['old_slugs'] );
+		self::assertSame( 'unchanged', self::actions( $this->step()->run( true ) )['10'] );
 	}
 
 	public function test_a_slug_another_record_s_product_holds_is_taken_once_that_product_takes_its_own(): void {

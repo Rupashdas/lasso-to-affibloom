@@ -21,8 +21,9 @@ use InvalidArgumentException;
 
 /**
  * The slugs family (F10 R4, R8, AC14; Task 26G): each migrated record's cloaked address carries over so the links in
- * posts keep answering. Lasso's slug becomes the product's slug, the one Affibloom gave it stays as an old slug (it
- * answers too), Lasso's old slugs are added and its cloaking switch is copied; with 26C's rule, a later run changes
+ * posts keep answering. Lasso's slug becomes the product's slug, the one Affibloom gave it stays as an old slug only
+ * when it answered before the migration (a product of the one-time import; one this migration made keeps Lasso's old
+ * slugs alone, deviation 172), Lasso's old slugs are added and its cloaking switch is copied; with 26C's rule, a later run changes
  * an address Affibloom holds otherwise only with --update. A slug another product answers at is a collision: an error
  * line, nothing changed. A retired product's address still answers, so it moves too (the cutover rehearsal's F2): it
  * gives up a live record's address, and takes its own record's after the live records have theirs, or, when another
@@ -198,7 +199,11 @@ final class SlugsStep implements RunStep {
 		}
 		$missing = array_values( array_diff( $old, $has['old_slugs'] ) );
 		$temp    = str_starts_with( $has['slug'], self::TEMP );
-		if ( $has['slug'] === $lasso->slug && $has['cloak'] === $lasso->cloak && array() === $missing ) {
+		// Affibloom's own slug answered before only for the one-time import's products (unmarked or adopted): one this
+		// migration made got it moments before, so it keeps Lasso's old slugs alone (staging 2026-11-30, second run).
+		$public = $this->migrated->mark( $product )->adopted ?? true;
+		$extra  = $public ? array() : array_values( array_diff( $has['old_slugs'], $old ) );
+		if ( $has['slug'] === $lasso->slug && $has['cloak'] === $lasso->cloak && array() === $missing && array() === $extra ) {
 			return $line( Action::Unchanged, implode( '; ', $elsewhere ), $product );
 		}
 		if ( ! $first && ! $update && ! $temp ) {
@@ -219,10 +224,10 @@ final class SlugsStep implements RunStep {
 
 		// Affibloom's own slug keeps answering, unless it is another Lasso record's address, which that record takes.
 		$other = ( $this->owners[ $has['slug'] ] ?? $lasso->id ) !== $lasso->id;
-		$keep  = $temp || $other || $has['slug'] === $lasso->slug ? array() : array( $has['slug'] );
+		$keep  = ! $public || $temp || $other || $has['slug'] === $lasso->slug ? array() : array( $has['slug'] );
 		$notes = array();
 		if ( $has['slug'] !== $lasso->slug ) {
-			$notes[] = 'slug adopted' . ( $temp ? '' : ( $other ? ' (' . $has['slug'] . " left to Lasso's record " . $this->owners[ $has['slug'] ] . ')' : ' (' . $has['slug'] . ' kept as an old slug)' ) );
+			$notes[] = 'slug adopted' . ( $temp || ! $public ? '' : ( $other ? ' (' . $has['slug'] . " left to Lasso's record " . $this->owners[ $has['slug'] ] . ')' : ' (' . $has['slug'] . ' kept as an old slug)' ) );
 		}
 		if ( $has['cloak'] !== $lasso->cloak ) {
 			$notes[] = 'cloaking ' . ( $lasso->cloak ? 'on' : 'off' );
@@ -230,7 +235,10 @@ final class SlugsStep implements RunStep {
 		if ( array() !== $missing ) {
 			$notes[] = count( $missing ) . ' old slug' . ( 1 === count( $missing ) ? '' : 's' ) . ' added';
 		}
-		$slugs = array_values( array_unique( array_merge( $has['old_slugs'], $keep, $old ) ) );
+		if ( array() !== $extra ) {
+			$notes[] = count( $extra ) . ' old slug' . ( 1 === count( $extra ) ? '' : 's' ) . " removed (not Lasso's)";
+		}
+		$slugs = $public ? array_values( array_unique( array_merge( $has['old_slugs'], $keep, $old ) ) ) : $old;
 		$done  = $line( Action::Update, implode( '; ', array_merge( $notes, $elsewhere ) ), $product );
 		if ( ! $write ) {
 			return $done;

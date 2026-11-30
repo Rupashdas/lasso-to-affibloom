@@ -4,6 +4,15 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-11-30
+
+### Fixed
+
+- The slugs family no longer keeps the slug Affibloom gave a product moments before as an old slug: that slug never
+  answered anywhere, and 238 products answered at an address Lasso never had. Only a product of the one-time import,
+  whose address existed before, keeps it. "Update from Lasso" removes the old slugs a 1.0.2 or 1.0.3 run kept and
+  leaves Lasso's own old slugs (deviation 172).
+
 ## [1.0.3] - 2026-11-30
 
 ### Fixed
