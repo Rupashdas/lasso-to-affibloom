@@ -57,4 +57,35 @@ interface ViewWriter {
 	 * @throws InvalidArgumentException When they are refused.
 	 */
 	public function close_boxes( array $boxes ): void;
+
+	/**
+	 * The products the bulk Amazon sync banner offers, lowest ID first.
+	 *
+	 * @return list<int>
+	 */
+	public function bulk_sync_pending(): array;
+
+	/**
+	 * Whether the banner is hidden for a user: nothing pending, or they dismissed this set.
+	 *
+	 * @param int $user The user.
+	 */
+	public function bulk_sync_dismissed( int $user ): bool;
+
+	/**
+	 * Hides the banner for a user until the pending set changes.
+	 *
+	 * @param int $user The user.
+	 */
+	public function dismiss_bulk_sync( int $user ): void;
+
+	/**
+	 * Whether "Migrating from Amazon SiteStripe?" was dismissed for the site.
+	 */
+	public function sitestripe_notice_dismissed(): bool;
+
+	/**
+	 * Dismisses that notice for the site.
+	 */
+	public function dismiss_sitestripe_notice(): void;
 }

@@ -81,4 +81,45 @@ final class ApiViews implements ViewWriter {
 			throw new InvalidArgumentException( 'education_hidden: refused' );
 		}
 	}
+
+	/**
+	 * The products the bulk Amazon sync banner offers.
+	 *
+	 * @return list<int>
+	 */
+	public function bulk_sync_pending(): array {
+		return $this->api->bulk_sync_pending();
+	}
+
+	/**
+	 * Whether the banner is hidden for a user.
+	 *
+	 * @param int $user The user.
+	 */
+	public function bulk_sync_dismissed( int $user ): bool {
+		return $this->api->bulk_sync_dismissed( $user );
+	}
+
+	/**
+	 * Hides the banner for a user.
+	 *
+	 * @param int $user The user.
+	 */
+	public function dismiss_bulk_sync( int $user ): void {
+		$this->api->dismiss_bulk_sync( $user );
+	}
+
+	/**
+	 * Whether the SiteStripe notice was dismissed.
+	 */
+	public function sitestripe_notice_dismissed(): bool {
+		return $this->api->sitestripe_notice_dismissed();
+	}
+
+	/**
+	 * Dismisses the SiteStripe notice.
+	 */
+	public function dismiss_sitestripe_notice(): void {
+		$this->api->dismiss_sitestripe_notice();
+	}
 }

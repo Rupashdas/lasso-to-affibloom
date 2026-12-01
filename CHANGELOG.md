@@ -4,6 +4,16 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-02
+
+### Fixed
+
+- The views family keeps "Migrating from Amazon SiteStripe?" dismissed where Lasso's was
+  (`lasso_enable_auto_amazon_notification` 0), and each user's bulk Amazon sync banner dismissed where their Lasso
+  dismissal names the set Affibloom's banner offers (Lasso's md5 of the pending records' IDs, read through the ID
+  map). Live's editors had closed both; after the staging migration of 2026-12-02 both showed again. Needs Affibloom
+  1.0.12.
+
 ## [1.0.9] - 2026-12-02
 
 ### Changed

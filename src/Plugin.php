@@ -95,7 +95,7 @@ final class Plugin {
 	/**
 	 * The oldest Affibloom with the extension API the migrator calls.
 	 */
-	public const REQUIRES = '1.0.10';
+	public const REQUIRES = '1.0.12';
 
 	/**
 	 * Whether Affibloom handed over a new enough API.
@@ -256,7 +256,7 @@ final class Plugin {
 			new FieldsStep( $source, new ApiFields( $api ), $map, $log ),
 			new GroupsStep( $source, new ApiGroups( $api ), $map, $products, $log ),
 			new AmazonStep( $source, new ApiAmazon( $api ), $log ),
-			new ViewsStep( $source, new ViewsMapper(), new ApiViews( $api ), $log ),
+			new ViewsStep( $source, new ViewsMapper(), new ApiViews( $api ), $log, $map ),
 			new SlugsStep( $source, $map, new ApiAddresses( $api ), $log ),
 			new VariantsStep( $source, $map, new ApiVariants( $api ), $log ),
 			new IssuesStep( $source, $map, new ApiIssues( $api ), $products, $log ),

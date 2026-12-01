@@ -275,8 +275,18 @@ final class WpLassoSource implements LassoSource {
 		$closed   = array_values( array_filter( LassoViews::BOXES, static fn ( string $box ): bool => is_array( $settings ) && 'hide' === ( $settings[ $box . '-opportunities' ] ?? '' ) ) );
 
 		$tour_done = '1' === (string) get_option( 'lasso_dashboard_tour_done', '' );
+		// Lasso's footer shows the notice unless this is 0 (intval, default 1).
+		$notice_closed = 0 === (int) get_option( 'lasso_enable_auto_amazon_notification', 1 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time read of every user's dismissal.
+		$dismissed = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s ORDER BY user_id", 'lasso_dismiss_amazon_bulk_sync_banner_v2' ) );
+		$bulk_sync = array();
+		foreach ( $dismissed as $row ) {
+			if ( '' !== (string) $row->meta_value ) {
+				$bulk_sync[ (int) $row->user_id ] = (string) $row->meta_value;
+			}
+		}
 
-		return new LassoViews( $views, $tour_done, $closed );
+		return new LassoViews( $views, $tour_done, $closed, $notice_closed, $bulk_sync );
 	}
 
 	/**

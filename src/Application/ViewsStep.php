@@ -12,6 +12,7 @@ namespace AffibloomLassoMigrator\Application;
 use AffibloomLassoMigrator\Domain\Lasso\LassoSource;
 use AffibloomLassoMigrator\Domain\Migration\Action;
 use AffibloomLassoMigrator\Domain\Migration\Family;
+use AffibloomLassoMigrator\Domain\Migration\MigratedProducts;
 use AffibloomLassoMigrator\Domain\Migration\MigrationLine;
 use AffibloomLassoMigrator\Domain\Migration\MigrationLog;
 use AffibloomLassoMigrator\Domain\Migration\ViewWriter;
@@ -20,8 +21,9 @@ use InvalidArgumentException;
 /**
  * The views family (F10 R22, AC20; F38 ON5, ON8; Task 26M): each user's saved Dashboard views by their Lasso ID, with
  * 26C's rule for a view Affibloom has in another form (written on the first run or with --update, else kept); the
- * Dashboard tour ended in Affibloom when it was in Lasso; and Lasso's closed education boxes closed in Affibloom too.
- * Nothing here reopens a box or restarts the tour.
+ * Dashboard tour ended in Affibloom when it was in Lasso; Lasso's closed education boxes closed in Affibloom too; and
+ * the SiteStripe notice and each user's bulk Amazon sync banner dismissed where Lasso's were. Nothing here reopens a
+ * box, restarts the tour or shows a notice again.
  */
 final class ViewsStep implements RunStep {
 
@@ -35,12 +37,13 @@ final class ViewsStep implements RunStep {
 	/**
 	 * Builds the step.
 	 *
-	 * @param LassoSource  $source Lasso's data.
-	 * @param ViewsMapper  $mapper Lasso's view in Affibloom's names.
-	 * @param ViewWriter   $writer Affibloom's views, tour and boxes.
-	 * @param MigrationLog $log    Whether the family ran, and the group map.
+	 * @param LassoSource           $source   Lasso's data.
+	 * @param ViewsMapper           $mapper   Lasso's view in Affibloom's names.
+	 * @param ViewWriter            $writer   Affibloom's views, tour, boxes and notices.
+	 * @param MigrationLog          $log      Whether the family ran, and the group map.
+	 * @param MigratedProducts|null $migrated The products' ID map, to read a bulk sync dismissal's records.
 	 */
-	public function __construct( private LassoSource $source, private ViewsMapper $mapper, private ViewWriter $writer, private MigrationLog $log ) {}
+	public function __construct( private LassoSource $source, private ViewsMapper $mapper, private ViewWriter $writer, private MigrationLog $log, private ?MigratedProducts $migrated = null ) {}
 
 	/**
 	 * The family it migrates.
@@ -110,6 +113,69 @@ final class ViewsStep implements RunStep {
 
 		$lines[] = $this->tour( $lasso->tour_done, $write );
 		array_push( $lines, ...$this->boxes( $lasso->closed, $write ) );
+		$lines[] = $this->notice( $lasso->notice_closed, $write );
+		array_push( $lines, ...$this->bulk_sync( $lasso->bulk_sync, $write ) );
+
+		return $lines;
+	}
+
+	/**
+	 * "Migrating from Amazon SiteStripe?": dismissed in Affibloom when it was in Lasso (live, 2026-12-02: closed in Lasso,
+	 * shown again after the staging migration), never shown again by the migration.
+	 *
+	 * @param bool $closed Whether Lasso's was dismissed.
+	 * @param bool $write  The run, not the dry run.
+	 */
+	private function notice( bool $closed, bool $write ): MigrationLine {
+		$name = 'SiteStripe notice';
+		if ( ! $closed ) {
+			return self::line( 'notice:sitestripe', $name, Action::Skip, "Lasso's notice was not dismissed: Affibloom's is left as it is" );
+		}
+		if ( $this->writer->sitestripe_notice_dismissed() ) {
+			return self::line( 'notice:sitestripe', $name, Action::Unchanged, 'dismissed in both' );
+		}
+
+		return $this->apply( $write, fn () => $this->writer->dismiss_sitestripe_notice(), self::line( 'notice:sitestripe', $name, Action::Update, 'dismissed, as in Lasso' ) );
+	}
+
+	/**
+	 * Each user's dismissed bulk Amazon sync banner, kept dismissed where it names the set Affibloom's banner offers:
+	 * Lasso stores the md5 of the pending records' IDs (comma-joined, lowest first) and shows the banner again when the
+	 * set changes, as Affibloom does with its products' IDs. A dismissal of another set stays shown, as in Lasso.
+	 *
+	 * @param array<int, string> $dismissed Each user's Lasso dismissal.
+	 * @param bool               $write     The run, not the dry run.
+	 * @return list<MigrationLine>
+	 */
+	private function bulk_sync( array $dismissed, bool $write ): array {
+		$name = 'bulk Amazon sync banner';
+		if ( array() === $dismissed ) {
+			return array( self::line( 'banner:bulk-sync', $name, Action::Skip, "no one dismissed Lasso's banner" ) );
+		}
+		$records = array();
+		foreach ( null === $this->migrated ? array() : $this->migrated->all() as $record => $products ) {
+			foreach ( $products as $product ) {
+				$records[ $product ] = $record;
+			}
+		}
+		$set = array();
+		foreach ( $this->writer->bulk_sync_pending() as $product ) {
+			$set[] = $records[ $product ] ?? 0;
+		}
+		sort( $set );
+		$fingerprint = in_array( 0, $set, true ) ? '' : md5( implode( ',', $set ) );
+
+		$lines = array();
+		foreach ( $dismissed as $user => $lasso ) {
+			$key = 'banner:bulk-sync:' . $user;
+			if ( $this->writer->bulk_sync_dismissed( $user ) ) {
+				$lines[] = self::line( $key, $name, Action::Unchanged, 'hidden in both' );
+			} elseif ( $lasso !== $fingerprint ) {
+				$lines[] = self::line( $key, $name, Action::Skip, "Lasso's dismissal names other links than Affibloom's banner offers: it shows, as Lasso's would" );
+			} else {
+				$lines[] = $this->apply( $write, fn () => $this->writer->dismiss_bulk_sync( $user ), self::line( $key, $name, Action::Update, 'dismissed, as in Lasso' ) );
+			}
+		}
 
 		return $lines;
 	}

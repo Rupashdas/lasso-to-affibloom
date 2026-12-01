@@ -12,6 +12,8 @@ use AffibloomLassoMigrator\Domain\Lasso\LassoViews;
 use AffibloomLassoMigrator\Domain\Migration\Family;
 use AffibloomLassoMigrator\Domain\Migration\MigrationLine;
 use AffibloomLassoMigrator\Domain\Migration\ViewWriter;
+use AffibloomLassoMigrator\Domain\Migration\MigrationMark;
+use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeIdMap;
 use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeLassoSource;
 use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeLog;
 use AffibloomLassoMigrator\Tests\Unit\TestCase;
@@ -56,10 +58,37 @@ final class ViewsStepTest extends TestCase {
 			public function close_boxes( array $boxes ): void {
 				$this->boxes = $boxes;
 			}
+			/** @var list<int> */
+			public array $pending = array();
+			/** @var array<int, bool> */
+			public array $hidden = array();
+			public bool $notice  = false;
+			public function bulk_sync_pending(): array {
+				return $this->pending;
+			}
+			public function bulk_sync_dismissed( int $user ): bool {
+				return array() === $this->pending || ( $this->hidden[ $user ] ?? false );
+			}
+			public function dismiss_bulk_sync( int $user ): void {
+				$this->hidden[ $user ] = true;
+			}
+			public function sitestripe_notice_dismissed(): bool {
+				return $this->notice;
+			}
+			public function dismiss_sitestripe_notice(): void {
+				$this->notice = true;
+			}
 		};
 	}
 
-	private function step(): ViewsStep {
+	/**
+	 * The step over Lasso's two views, tour and boxes.
+	 *
+	 * @param bool               $notice_closed Lasso's SiteStripe notice dismissed.
+	 * @param array<int, string> $bulk_sync     Each user's Lasso bulk sync dismissal.
+	 * @param FakeIdMap|null     $map           The products' ID map.
+	 */
+	private function step( bool $notice_closed = false, array $bulk_sync = array(), ?FakeIdMap $map = null ): ViewsStep {
 		$views = new LassoViews(
 			array(
 				2 => array(
@@ -82,10 +111,12 @@ final class ViewsStepTest extends TestCase {
 				),
 			),
 			true,
-			array( 'link', 'keyword' )
+			array( 'link', 'keyword' ),
+			$notice_closed,
+			$bulk_sync
 		);
 
-		return new ViewsStep( new FakeLassoSource( array(), new LassoInventory( array() ), new LassoSettings( array() ), new LassoFields(), array(), new LassoAmazon(), $views ), new ViewsMapper(), $this->writer, $this->log );
+		return new ViewsStep( new FakeLassoSource( array(), new LassoInventory( array() ), new LassoSettings( array() ), new LassoFields(), array(), new LassoAmazon(), $views ), new ViewsMapper(), $this->writer, $this->log, $map );
 	}
 
 	/**
@@ -127,5 +158,41 @@ final class ViewsStepTest extends TestCase {
 		self::assertSame( 'Renamed here', $this->writer->views[2]['v-group']['name'] );
 		self::assertSame( 'update', self::actions( $this->step()->run( true ) )['2:v-group'] );
 		self::assertSame( 'Shoes group', $this->writer->views[2]['v-group']['name'] );
+	}
+
+	/**
+	 * Live, 2026-12-02: Lasso's SiteStripe notice was dismissed and users 2 and 12 had dismissed the bulk sync banner for
+	 * the three amzn.to records (md5 of "9798,10010,10131"); both showed again after the staging migration. A user who
+	 * dismissed another set sees the banner, as in Lasso; a second run changes nothing.
+	 */
+	public function test_the_sitestripe_notice_and_the_bulk_sync_banner_stay_dismissed_where_lasso_s_were(): void {
+		$map = new FakeIdMap();
+		foreach ( array( 9798 => 15201, 10010 => 15202, 10131 => 15203, 9800 => 15204 ) as $record => $product ) {
+			$map->link( $product, $record, new MigrationMark( '', '' ) );
+		}
+		$this->writer->pending = array( 15201, 15202, 15203 );
+		$bulk                  = array(
+			2  => md5( '9798,10010,10131' ),
+			12 => md5( '9798,10010,10131' ),
+			13 => md5( '9798,9800' ),
+		);
+
+		$lines = self::actions( $this->step( true, $bulk, $map )->run() );
+		$this->log->ran( Family::Views, 4, 0 );
+
+		self::assertSame( 'update | dismissed, as in Lasso', $lines['notice:sitestripe'] );
+		self::assertTrue( $this->writer->notice );
+		self::assertSame( 'update | dismissed, as in Lasso', $lines['banner:bulk-sync:2'] );
+		self::assertSame( 'update | dismissed, as in Lasso', $lines['banner:bulk-sync:12'] );
+		self::assertStringStartsWith( 'skip', $lines['banner:bulk-sync:13'] );
+		self::assertSame( array( 2 => true, 12 => true ), $this->writer->hidden );
+
+		$again = self::actions( $this->step( true, $bulk, $map )->run() );
+		self::assertSame( 'unchanged | dismissed in both', $again['notice:sitestripe'] );
+		self::assertSame( 'unchanged | hidden in both', $again['banner:bulk-sync:2'] );
+
+		$open = self::actions( $this->step()->run() );
+		self::assertStringStartsWith( 'skip', $open['notice:sitestripe'], "Lasso's notice open: Affibloom's left as it is" );
+		self::assertStringStartsWith( 'skip', $open['banner:bulk-sync'] );
 	}
 }
