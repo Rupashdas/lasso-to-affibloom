@@ -94,4 +94,19 @@ final class FakeAffibloom implements ProductRules, ProductWriter {
 
 		return 0;
 	}
+
+	/** The base domains set, by product. @var array<int, string> */
+	public array $domains = array();
+
+	public function domain( int $product ): string {
+		// As Affibloom: a published product's stored domain, else its link's host.
+		if ( 'publish' !== ( $this->products[ $product ]['status'] ?? '' ) ) {
+			return '';
+		}
+		return $this->domains[ $product ] ?? (string) preg_replace( '/^www\./', '', (string) parse_url( (string) ( $this->products[ $product ]['fields']['url'] ?? '' ), PHP_URL_HOST ) );
+	}
+
+	public function set_domain( int $product, string $domain ): void {
+		$this->domains[ $product ] = $domain;
+	}
 }

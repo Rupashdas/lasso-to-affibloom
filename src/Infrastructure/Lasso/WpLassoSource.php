@@ -311,9 +311,11 @@ final class WpLassoSource implements LassoSource {
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time reads of Lasso's tables; no input.
 		$switches = array();
+		$domains  = array();
 		if ( $this->has_table( 'lasso_url_details' ) ) {
-			foreach ( $wpdb->get_results( "SELECT lasso_id, is_opportunity FROM {$wpdb->prefix}lasso_url_details ORDER BY lasso_id" ) as $row ) {
+			foreach ( $wpdb->get_results( "SELECT lasso_id, is_opportunity, base_domain FROM {$wpdb->prefix}lasso_url_details ORDER BY lasso_id" ) as $row ) {
 				$switches[ (int) $row->lasso_id ] = '0' !== (string) $row->is_opportunity;
+				$domains[ (int) $row->lasso_id ]  = trim( (string) $row->base_domain );
 			}
 		}
 		$dismissed = $this->has_table( 'lasso_link_locations' ) ? $wpdb->get_results( "SELECT DISTINCT detection_id, link_slug FROM {$wpdb->prefix}lasso_link_locations WHERE is_ignored = 1 ORDER BY detection_id" ) : array();
@@ -337,7 +339,8 @@ final class WpLassoSource implements LassoSource {
 					'target'  => (int) $row->target_lasso_id,
 				),
 				$updates
-			)
+			),
+			$domains
 		);
 	}
 

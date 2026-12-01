@@ -74,4 +74,19 @@ interface ProductWriter {
 	 * @param string $url The link.
 	 */
 	public function with_link( string $url ): int;
+
+	/**
+	 * The base domain Link Opportunities matches a published product by; '' for none.
+	 *
+	 * @param int $product The product.
+	 */
+	public function domain( int $product ): string;
+
+	/**
+	 * Sets the base domain Link Opportunities matches a product by (Lasso's base_domain: where its link ends).
+	 *
+	 * @param int    $product The product.
+	 * @param string $domain  The domain.
+	 */
+	public function set_domain( int $product, string $domain ): void;
 }

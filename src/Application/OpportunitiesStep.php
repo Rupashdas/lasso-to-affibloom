@@ -21,7 +21,8 @@ use InvalidArgumentException;
 
 /**
  * The opportunities family (F10 R18, AC21; Task 26N): each product's Detect Opportunities switch (26C's rule for a
- * later run), and every link an editor dismissed, dismissed in Affibloom too (only ever dismissed, never brought back;
+ * later run) and, where it differs from its own link's, the domain its link ends at (Lasso's base_domain; a line only
+ * for a product whose domain changes), and every link an editor dismissed, dismissed in Affibloom too (only ever dismissed, never brought back;
  * a link Affibloom's index does not hold yet is a skip line: index the post, then run again). Lasso's retired-ASIN
  * replacements are reported: one without a replacement product resolves nothing in Lasso either; one with a product
  * has no Affibloom counterpart and is an error line to check by hand. The scan, opportunity, auto-detect and Analytics
@@ -98,6 +99,25 @@ final class OpportunitiesStep implements RunStep {
 				continue;
 			}
 			$lines[] = $this->apply( $write, fn () => $this->products->update( $product, array( 'is_opportunity' => $on ) ), $line( Action::Update, '' ) );
+		}
+
+		// The domain Link Opportunities matches each product by is Lasso's base_domain, where its link ends (F22 D5):
+		// a link kept as a redirect (mizunousa.sjv.io) ends at another site (usa.mizuno.com) than its own (live, 2026-12-01).
+		foreach ( $lasso->domains as $id => $domain ) {
+			$product = $this->migrated->for_record( $id )[0] ?? 0;
+			if ( '' === $domain || 0 === $product || null === $this->products->fields( $product ) ) {
+				continue;
+			}
+			$line = static fn ( Action $action, string $note ): MigrationLine => new MigrationLine( Family::Opportunities, $id . ' domain', $domain, 'domain', '', $action, (string) $product, $note );
+			$has  = $this->products->domain( $product );
+			if ( strtolower( $has ) === strtolower( $domain ) ) {
+				continue;
+			}
+			if ( ! $first && ! $update && '' !== $has ) {
+				$lines[] = $line( Action::Skip, "Affibloom's domain differs ({$has}): kept (--update takes Lasso's)" );
+				continue;
+			}
+			$lines[] = $this->apply( $write, fn () => $this->products->set_domain( $product, $domain ), $line( Action::Update, "was {$has}" ) );
 		}
 
 		foreach ( $lasso->dismissed as $link ) {

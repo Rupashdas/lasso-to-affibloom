@@ -30,6 +30,9 @@ final class OpportunitiesStepTest extends TestCase {
 		'7 https://a.example/x' => false,
 	);
 
+	/** Lasso's base_domain by record. @var array<int, string> */
+	private array $domains = array();
+
 	private FakeLog $log;
 
 	private FakeIdMap $map;
@@ -88,7 +91,8 @@ final class OpportunitiesStepTest extends TestCase {
 					'source'  => 14313,
 					'target'  => 0,
 				),
-			)
+			),
+			$this->domains
 		);
 
 		return new OpportunitiesStep( new FakeLassoSource( array(), new LassoInventory( array() ), new LassoSettings( array() ), new LassoFields(), array(), new LassoAmazon(), new LassoViews(), array(), array(), new LassoIssues(), array(), $lasso ), $this->map, $this->products, $writer, $this->log );
@@ -120,5 +124,26 @@ final class OpportunitiesStepTest extends TestCase {
 		$again = self::actions( $this->step()->run() );
 		self::assertSame( 'unchanged', $again['10'] );
 		self::assertSame( 'unchanged', $again['post 7'] );
+	}
+
+	/**
+	 * Live's Lasso, 2026-12-01: a product whose link is a redirect (mizunousa.sjv.io) is matched by where it ends
+	 * (usa.mizuno.com); one whose domain is its link's own needs no line; a second run changes nothing.
+	 */
+	public function test_lasso_s_domain_is_copied_where_it_is_not_the_link_s_own(): void {
+		$this->products->products[100]['fields']['url'] = 'https://mizunousa.sjv.io/3k03Oy';
+		$this->products->products[101]['fields']['url'] = 'https://www.example.com/shoe';
+		$this->domains                                  = array(
+			10 => 'usa.mizuno.com',
+			11 => 'example.com',
+		);
+
+		$lines = self::actions( $this->step()->run() );
+		$this->log->ran( Family::Opportunities, 6, 0 );
+
+		self::assertSame( 'update | was mizunousa.sjv.io', $lines['10 domain'] );
+		self::assertArrayNotHasKey( '11 domain', $lines );
+		self::assertSame( array( 100 => 'usa.mizuno.com' ), $this->products->domains );
+		self::assertArrayNotHasKey( '10 domain', self::actions( $this->step()->run() ) );
 	}
 }

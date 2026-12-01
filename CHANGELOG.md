@@ -4,6 +4,15 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-01
+
+### Fixed
+
+- The opportunities family copies each record's `base_domain`, the site its link ends at, where it is not the link's
+  own (a redirect link such as `mizunousa.sjv.io` that ends at `usa.mizuno.com`): Affibloom's Link Opportunities then
+  matches those products as Lasso's does (live listed 12 products with opportunities, staging 2). Needs Affibloom
+  1.0.10.
+
 ## [1.0.7] - 2026-11-30
 
 ### Fixed

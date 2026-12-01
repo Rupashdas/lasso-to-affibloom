@@ -105,4 +105,23 @@ final class ApiProducts implements ProductRules, ProductWriter {
 	public function with_link( string $url ): int {
 		return $this->api->product_with_link( $url );
 	}
+
+	/**
+	 * The base domain Link Opportunities matches a published product by; '' for none.
+	 *
+	 * @param int $product The product.
+	 */
+	public function domain( int $product ): string {
+		return $this->api->product_domain( $product );
+	}
+
+	/**
+	 * Sets the base domain Link Opportunities matches a product by.
+	 *
+	 * @param int    $product The product.
+	 * @param string $domain  The domain.
+	 */
+	public function set_domain( int $product, string $domain ): void {
+		$this->api->set_product_domain( $product, $domain );
+	}
 }
