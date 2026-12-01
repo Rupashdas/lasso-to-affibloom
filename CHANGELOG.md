@@ -4,6 +4,16 @@ All notable changes to this plugin are recorded here. Versions follow semantic v
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-02
+
+### Changed
+
+- Run migration and Convert try a step again by themselves when the server gives no usable answer (a time-out, an
+  error page, a dropped connection, or the lock of the request it cut off): after 5, 15 and 30 seconds, with "The
+  server did not answer. Trying again in N seconds…", and only then stop for "press again". Staging's Convert stopped
+  at 171 of 181 on a busy host in two runs out of three; each step continues where the last one stopped, so a new
+  try is safe.
+
 ## [1.0.8] - 2026-12-01
 
 ### Fixed

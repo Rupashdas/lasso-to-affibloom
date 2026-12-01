@@ -19,13 +19,45 @@ const answerOf = async ( request, failed ) => {
 	try {
 		response = await request;
 	} catch ( error ) {
-		throw new Error( failed );
+		throw Object.assign( new Error( failed ), { transient: true } );
 	}
 	const body = await response.json().catch( () => null );
 	if ( ! response.ok || null === body || 'object' !== typeof body ) {
-		throw new Error( ( body && body.message ) || failed );
+		// No usable answer, a server error, or 409 (the request the server cut off still holds the run's lock): worth
+		// another try. A refusal with its own words (a 400) is not.
+		const transient = null === body || 'object' !== typeof body || response.status >= 500 || 409 === response.status;
+		throw Object.assign( new Error( ( body && body.message ) || failed ), { transient } );
 	}
 	return body;
+};
+
+/**
+ * Waits before each new try after a request that gave no usable answer (seconds).
+ */
+const RETRY_WAITS = [ 5, 15, 30 ];
+
+/**
+ * A step of a run that continues where it stopped, tried again after a time-out, an error page, a dropped connection
+ * or the lock of the request the server cut off: the run goes on by itself instead of stopping for "press again"
+ * (staging 2026-11-30 and 2026-12-02: Convert stopped at 171 of 181 on a busy host, each time going on when pressed).
+ * After the last wait the error stands and the button is pressed again, as before.
+ *
+ * @param {Function} request  Makes the request; called again for each try.
+ * @param {Function} retrying Shown while waiting, with the seconds.
+ * @return {Promise<*>} The step's answer.
+ */
+const withRetries = async ( request, retrying ) => {
+	for ( let attempt = 0; ; attempt++ ) {
+		try {
+			return await request();
+		} catch ( error ) {
+			if ( ! error.transient || attempt >= RETRY_WAITS.length ) {
+				throw error;
+			}
+			retrying( RETRY_WAITS[ attempt ] );
+			await new Promise( ( resolve ) => window.setTimeout( resolve, RETRY_WAITS[ attempt ] * 1000 ) );
+		}
+	}
 };
 
 ( function () {
@@ -70,7 +102,10 @@ const answerOf = async ( request, failed ) => {
 		try {
 			let done = false;
 			while ( ! done ) {
-				const result = await step( update );
+				const result = await withRetries(
+					() => step( update ),
+					( seconds ) => say( config.texts.retrying.replace( '%d', seconds ) )
+				);
 				say(
 					config.texts.progress
 						.replace( '%1$s', config.names[ result.family ] || result.family )
@@ -147,7 +182,10 @@ const answerOf = async ( request, failed ) => {
 			let done = false;
 			let errors = 0;
 			while ( ! done ) {
-				const result = await post( config.convert, { backup_confirmed: backup.checked }, config.texts.failed );
+				const result = await withRetries(
+					() => post( config.convert, { backup_confirmed: backup.checked }, config.texts.failed ),
+					( seconds ) => say( config.texts.retrying.replace( '%d', seconds ) )
+				);
 				errors += result.errors;
 				say( config.texts.progress.replace( '%1$d', result.position ).replace( '%2$d', result.total ) );
 				done = result.done;

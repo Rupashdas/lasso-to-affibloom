@@ -65,6 +65,8 @@ $left_rows    = array_sum( array_map( static fn ( $item ): int => $item->rows, $
 						'progress' => __( '%1$s done: %2$d of %3$d', 'affibloom-lasso-migrator' ),
 						'done'     => __( 'Migration finished. Reading the report again…', 'affibloom-lasso-migrator' ),
 						'failed'   => __( 'The run stopped. Press the button again to continue where it stopped.', 'affibloom-lasso-migrator' ),
+						/* translators: %d: seconds until the next try. */
+						'retrying' => __( 'The server did not answer. Trying again in %d seconds…', 'affibloom-lasso-migrator' ),
 					),
 				)
 			)
@@ -156,6 +158,8 @@ $left_rows    = array_sum( array_map( static fn ( $item ): int => $item->rows, $
 							'done'          => __( 'Conversion finished. Reading the page again…', 'affibloom-lasso-migrator' ),
 							'errors'        => __( 'Some items did not save as written and were left as they were; run the commands with --dry-run to see them.', 'affibloom-lasso-migrator' ),
 							'failed'        => __( 'The conversion stopped. Press Convert again to continue where it stopped.', 'affibloom-lasso-migrator' ),
+							/* translators: %d: seconds until the next try. */
+							'retrying'      => __( 'The server did not answer. Trying again in %d seconds…', 'affibloom-lasso-migrator' ),
 							// The server gave no usable answer to a revert (a time-out, an error page).
 							'revert_failed' => __( 'The revert stopped. Press Revert again to continue.', 'affibloom-lasso-migrator' ),
 							/* translators: %s: a post's title, or "Widgets and Additional CSS". */
