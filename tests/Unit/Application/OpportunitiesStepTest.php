@@ -18,6 +18,7 @@ use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeIdMap;
 use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeLassoSource;
 use AffibloomLassoMigrator\Tests\Unit\Fakes\FakeLog;
 use AffibloomLassoMigrator\Tests\Unit\TestCase;
+use Brain\Monkey\Functions;
 
 /**
  * F10 R18, AC21 (Task 26N): a switch turned off carries over, a dismissed link is dismissed, a link not indexed yet
@@ -41,6 +42,7 @@ final class OpportunitiesStepTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
 		$this->log      = new FakeLog();
 		$this->map      = new FakeIdMap();
 		$this->products = new FakeAffibloom();
@@ -145,5 +147,15 @@ final class OpportunitiesStepTest extends TestCase {
 		self::assertArrayNotHasKey( '11 domain', $lines );
 		self::assertSame( array( 100 => 'usa.mizuno.com' ), $this->products->domains );
 		self::assertArrayNotHasKey( '10 domain', self::actions( $this->step()->run() ) );
+
+		// A later run (staging, migrated before 1.0.8): the link's own domain is a default, so Lasso's replaces it; an
+		// editor's other domain is kept without --update.
+		$this->products->domains[100] = 'mizunousa.sjv.io';
+		$this->products->domains[101] = 'shop.example.org';
+		$this->domains[11]            = 'example.net';
+		$later                        = self::actions( $this->step()->run() );
+		self::assertSame( 'update | was mizunousa.sjv.io', $later['10 domain'] );
+		self::assertStringStartsWith( "skip | Affibloom's domain differs (shop.example.org)", $later['11 domain'] );
+		self::assertSame( 'usa.mizuno.com', $this->products->domains[100] );
 	}
 }

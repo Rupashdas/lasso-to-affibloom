@@ -105,15 +105,15 @@ final class OpportunitiesStep implements RunStep {
 		// a link kept as a redirect (mizunousa.sjv.io) ends at another site (usa.mizuno.com) than its own (live, 2026-12-01).
 		foreach ( $lasso->domains as $id => $domain ) {
 			$product = $this->migrated->for_record( $id )[0] ?? 0;
-			if ( '' === $domain || 0 === $product || null === $this->products->fields( $product ) ) {
+			$fields  = 0 === $product ? null : $this->products->fields( $product );
+			$has     = null === $fields ? '' : $this->products->domain( $product );
+			if ( '' === $domain || null === $fields || strtolower( $has ) === strtolower( $domain ) ) {
 				continue;
 			}
 			$line = static fn ( Action $action, string $note ): MigrationLine => new MigrationLine( Family::Opportunities, $id . ' domain', $domain, 'domain', '', $action, (string) $product, $note );
-			$has  = $this->products->domain( $product );
-			if ( strtolower( $has ) === strtolower( $domain ) ) {
-				continue;
-			}
-			if ( ! $first && ! $update && '' !== $has ) {
+			// The link's own domain is Affibloom's default, not an editor's choice: Lasso's replaces it on any run.
+			$own = (string) preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( (string) ( $fields['url'] ?? '' ), PHP_URL_HOST ) ) );
+			if ( ! $first && ! $update && '' !== $has && $own !== $has ) {
 				$lines[] = $line( Action::Skip, "Affibloom's domain differs ({$has}): kept (--update takes Lasso's)" );
 				continue;
 			}
